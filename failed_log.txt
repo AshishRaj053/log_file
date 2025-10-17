@@ -1,0 +1,157 @@
+Started by user: John Doe
+Running as SYSTEM
+Building in workspace: /var/lib/jenkins/workspace/demo-pipeline
+
+[Pipeline] Start of Pipeline
+[Pipeline] node
+Running on Jenkins-Agent-02 in /var/lib/jenkins/workspace/demo-pipeline
+[Pipeline] {
+[Pipeline] stage
+[Pipeline] { (Checkout SCM)
+ > git rev-parse --resolve-git-dir /var/lib/jenkins/workspace/demo-pipeline/.git # timeout=10
+Fetching changes from the remote Git repository
+ > git fetch --tags --progress https://github.com/example/demo-pipeline.git +refs/heads/*:refs/remotes/origin/*
+ > git rev-parse refs/remotes/origin/main^{commit} # timeout=10
+Checking out Revision e9f6a7b2c8d91234567890abcdef123456789abc (refs/remotes/origin/main)
+Commit message: "Refactored API layer and added Dockerfile"
+[Pipeline] }
+[Pipeline] // stage
+
+[Pipeline] stage
+[Pipeline] { (Environment Setup)
+[Pipeline] sh
++ echo "Setting up environment variables..."
+Setting up environment variables...
++ export APP_ENV=staging
++ export DB_HOST=staging-db.internal
++ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk
+[Pipeline] }
+[Pipeline] // stage
+
+[Pipeline] stage
+[Pipeline] { (Build Backend)
+[Pipeline] sh
++ mvn clean install -DskipTests
+[INFO] Scanning for projects...
+[INFO] ----------------< com.example:demo-service >----------------
+[INFO] Building demo-service 2.0.0
+[INFO] --------------------------------[ jar ]---------------------------------
+[WARNING] Dependency 'commons-logging' is deprecated
+[INFO] Compiling 158 source files to /target/classes
+[INFO] Changes detected - recompiling the module!
+[INFO] 
+[ERROR] /src/main/java/com/example/service/OrderService.java:[74,18] cannot find symbol
+[ERROR]   symbol:   variable orderReposotory
+[ERROR]   location: class com.example.service.OrderService
+[ERROR] /src/main/java/com/example/config/SecurityConfig.java:[22,1] package javax.servlet does not exist
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  18.542 s
+[INFO] Finished at: 2025-10-16T09:52:13+05:30
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.10.1:compile (default-compile) on project demo-service: Compilation failure
+[ERROR] 2 errors
+[Pipeline] echo
+[ERROR] Build stage failed: Compilation failure detected
+[Pipeline] }
+[Pipeline] // stage
+
+[Pipeline] stage
+[Pipeline] { (Frontend Build)
+[Pipeline] sh
++ npm install
+npm WARN deprecated uuid@3.3.3: Please upgrade to version 7 or higher
+npm WARN optional SKIPPING OPTIONAL DEPENDENCY: fsevents@2.3.2 (node_modules/fsevents):
+npm WARN notsup SKIPPING OPTIONAL DEPENDENCY: Unsupported platform for fsevents@2.3.2
+npm ERR! code ELIFECYCLE
+npm ERR! errno 1
+npm ERR! demo-ui@1.0.0 build: `webpack --config webpack.prod.js`
+npm ERR! Exit status 1
+npm ERR! 
+npm ERR! Failed at the demo-ui@1.0.0 build script.
+npm ERR! This is probably not a problem with npm. There is likely additional logging output above.
+
+[Pipeline] echo
+[ERROR] Frontend build failed due to npm ERR
+[Pipeline] }
+[Pipeline] // stage
+
+[Pipeline] stage
+[Pipeline] { (Unit Tests)
+[Pipeline] sh
++ mvn test
+[INFO] Scanning for projects...
+[INFO] --- maven-surefire-plugin:3.2.2:test (default-test) @ demo-service ---
+[INFO] Running com.example.service.UserServiceTest
+[INFO] Running com.example.service.OrderServiceTest
+[ERROR] Tests run: 28, Failures: 3, Errors: 1, Skipped: 0
+[ERROR] There are test failures.
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.2.2:test (default-test) on project demo-service: There are test failures.
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+Please refer to /var/lib/jenkins/workspace/demo-pipeline/target/surefire-reports for the individual test results.
+[Pipeline] echo
+[ERROR] Unit test stage failed: Some tests failed.
+[Pipeline] }
+[Pipeline] // stage
+
+[Pipeline] stage
+[Pipeline] { (Integration Tests)
+[Pipeline] sh
++ pytest tests/integration/
+============================= test session starts ==============================
+platform linux -- Python 3.9.13, pytest-7.3.1, pluggy-1.0.0
+collected 15 items
+
+tests/integration/test_payment.py ............F.
+=================================== FAILURES ===================================
+________________________ TestPaymentIntegration.test_refund ____________________
+E   AssertionError: Expected status code 200 but got 500
+=========================== short test summary info ============================
+FAILED tests/integration/test_payment.py::TestPaymentIntegration::test_refund - AssertionError
+========================= 1 failed, 14 passed in 3.12s =========================
+[Pipeline] echo
+[ERROR] Integration test failure detected
+[Pipeline] }
+[Pipeline] // stage
+
+[Pipeline] stage
+[Pipeline] { (Deploy to Staging)
+[Pipeline] sh
++ scp target/demo-service.jar deploy@staging-server:/opt/services/
+scp: connect to host staging-server port 22: Connection timed out
+ssh: connect to host staging-server port 22: Connection timed out
+[ERROR] Deployment failed: Connection timed out
+[Pipeline] echo
+[ERROR] Could not deploy artifact to staging environment.
+[Pipeline] }
+[Pipeline] // stage
+
+[Pipeline] stage
+[Pipeline] { (Post Actions)
+[Pipeline] echo
+Archiving artifacts...
+[Pipeline] archiveArtifacts
+Archiving artifacts from build #124
+[Pipeline] junit
+Publishing test results
+Test reports found: **/surefire-reports/*.xml
+Some tests failed.
+[Pipeline] mail
+Sending email to: team-devops@example.com
+Subject: "Build #124 FAILED: demo-pipeline"
+Body:
+Build #124 failed during 'Deploy to Staging' stage.
+Error: Connection timed out
+Triggered by: John Doe
+[Pipeline] echo
+[INFO] Notification sent successfully.
+[Pipeline] }
+[Pipeline] // stage
+
+[Pipeline] }
+[Pipeline] // node
+[Pipeline] End of Pipeline
+ERROR: script returned exit code 1
+Finished: FAILURE
